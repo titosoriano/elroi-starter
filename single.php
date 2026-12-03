@@ -14,6 +14,8 @@ the_post();
 		<header class="es-hero es-hero--inner">
 			<div class="es-container es-hero__inner">
 				<p class="es-eyebrow es-post__meta">
+					<?php $es_byline = es_post_byline(); ?>
+					<?php if ( $es_byline ) : ?><span><?php echo $es_byline; // phpcs:ignore WordPress.Security.EscapeOutput -- built escaped. ?></span><?php endif; ?>
 					<time datetime="<?php echo esc_attr( get_the_date( 'c' ) ); ?>"><?php echo esc_html( get_the_date() ); ?></time>
 					<?php if ( es_was_updated() ) : ?>
 						<span><?php esc_html_e( 'Updated', 'elroi-starter' ); ?> <time datetime="<?php echo esc_attr( get_the_modified_date( 'c' ) ); ?>"><?php echo esc_html( get_the_modified_date() ); ?></time></span>

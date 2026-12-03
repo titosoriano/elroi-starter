@@ -119,6 +119,7 @@ body.es-locked { overflow: hidden; }
 	.es-card--feature .es-card__title { font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
 }
 .es-post__meta { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+.es-post__meta a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
 .es-related { border-top: 1px solid var(--es-line); }
 .es-card__title a { text-decoration: none; }
 .es-card__title a::after { content: ""; position: absolute; inset: 0; }

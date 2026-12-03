@@ -788,5 +788,41 @@ if ( $im_term ) {
 array_map( 'wp_delete_file', glob( $im_dir . '/images/*' ) ?: array() );
 array_map( 'wp_delete_file', glob( $im_dir . '/*.*' ) ?: array() );
 
+// Lessons from the Flemington launch (1.15.0).
+$https_before = $_SERVER['HTTPS'] ?? null;
+$_SERVER['HTTPS'] = 'on';
+$hsts_on = es_security_headers()['Strict-Transport-Security'] ?? '';
+unset( $_SERVER['HTTPS'] );
+$check( 'hardening: HSTS for this host only on HTTPS, none on HTTP', 'max-age=31536000' === $hsts_on && ! isset( es_security_headers()['Strict-Transport-Security'] ), $hsts_on );
+null === $https_before || $_SERVER['HTTPS'] = $https_before;
+$ls = es_speed_litespeed_settings();
+$check( 'speed: serve stale on, Heartbeat off for visitors and every 2 minutes in wp-admin', true === $ls['purge-stale'][0] && 0 === $ls['misc-heartbeat_front_ttl'][0] && true === $ls['misc-heartbeat_front'][0] && 120 === $ls['misc-heartbeat_back_ttl'][0] && ! isset( $ls['misc-heartbeat_editor'] ) );
+$gt_before = get_option( 'googlesitekit_tagmanager_settings', null );
+defined( 'GOOGLESITEKIT_VERSION' ) || define( 'GOOGLESITEKIT_VERSION', 'test' );
+update_option( 'googlesitekit_tagmanager_settings', array( 'containerID' => 'GTM-TEST1', 'useSnippet' => true ) );
+$hints_on = wp_json_encode( apply_filters( 'wp_resource_hints', array(), 'preconnect' ) );
+update_option( 'googlesitekit_tagmanager_settings', array( 'containerID' => 'GTM-TEST1', 'useSnippet' => false ) );
+$check( 'speed: early connection to googletagmanager.com only while Site Kit places a tag', str_contains( $hints_on, 'googletagmanager.com' ) && ! es_google_tag_on_page() );
+null === $gt_before ? delete_option( 'googlesitekit_tagmanager_settings' ) : update_option( 'googlesitekit_tagmanager_settings', $gt_before );
+$by = es_post_byline();
+add_filter( 'es_post_byline', '__return_empty_string' );
+$check( 'blog: posts show "By <business>" (linked to About when published), and the filter hides it', str_starts_with( $by, 'By ' ) && str_contains( $by, esc_html( es_setting( 'company' ) ) ) && ( ! get_page_by_path( 'about' ) || str_contains( $by, '<a href=' ) ) && '' === es_post_byline(), $by );
+remove_filter( 'es_post_byline', '__return_empty_string' );
+$check( 'launch: only bare domains are accepted', es_launch_is_host( 'acmeroofing.com' ) && es_launch_is_host( 'www.acme.co.uk' ) && ! es_launch_is_host( 'https://acme.com' ) && ! es_launch_is_host( 'acme.com/x' ) && ! es_launch_is_host( 'localhost' ) );
+$ln_page = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Launch noindex test' ) );
+update_post_meta( $ln_page, 'rank_math_robots', array( 'noindex' ) );
+$ln_urls = es_launch_urls();
+$check( 'launch: IndexNow list has home and published pages, never a noindex page', in_array( home_url( '/' ), $ln_urls, true ) && ! in_array( get_permalink( $ln_page ), $ln_urls, true ) && count( $ln_urls ) > 3, count( $ln_urls ) );
+wp_delete_post( $ln_page, true );
+$bp_before = get_option( 'blog_public' );
+update_option( 'blog_public', '0' );
+$ln_dry = es_launch_open( true );
+$ln_dry_kept = '0' === (string) get_option( 'blog_public' );
+$ln_real = es_launch_open();
+$check( 'launch: --index opens the site to search engines (a dry run changes nothing)', $ln_dry && $ln_dry_kept && $ln_real && '1' === (string) get_option( 'blog_public' ) && array() === es_launch_open() );
+update_option( 'blog_public', $bp_before );
+$check( 'launch: without Rank Math nothing is submitted and it says why', ! es_launch_submit()['ok'] || class_exists( '\RankMath\Instant_Indexing\Api' ) );
+$check( 'launch: leftovers count the old address in content', is_array( es_launch_leftovers( 'old-staging.example' ) ) && array() === es_launch_leftovers( 'old-staging.example' ) );
+
 $failed = array_values( array_filter( $results, fn( $r ) => ! $r['ok'] ) );
 echo wp_json_encode( array( 'passed' => count( $results ) - count( $failed ), 'failed' => count( $failed ), 'fails' => $failed ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );

@@ -185,3 +185,23 @@ add_filter(
 	},
 	99
 );
+
+/**
+ * The visible byline of a post: "By <business>", linked to the About page when one is published
+ * (slug `about` or `about-us`). It matches the BlogPosting author (the business, see
+ * `es_post_author_business`): SEO scanners and readers look for a named author and a date on
+ * articles (Flemington, 2026-12). Filter `es_post_byline` returns other HTML, or '' to hide it.
+ *
+ * @return string Escaped HTML.
+ */
+function es_post_byline() {
+	$name = trim( (string) es_setting( 'company' ) );
+	$html = '';
+	if ( '' !== $name && apply_filters( 'es_post_author_business', true ) ) {
+		$about = get_page_by_path( 'about' ) ? get_page_by_path( 'about' ) : get_page_by_path( 'about-us' );
+		$who   = $about && 'publish' === $about->post_status ? sprintf( '<a href="%s">%s</a>', esc_url( get_permalink( $about ) ), esc_html( $name ) ) : esc_html( $name );
+		/* translators: %s: business name, maybe a link. */
+		$html = sprintf( esc_html__( 'By %s', 'elroi-starter' ), $who );
+	}
+	return (string) apply_filters( 'es_post_byline', $html );
+}

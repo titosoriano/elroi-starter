@@ -5,7 +5,8 @@
  * - LiteSpeed Cache (Hostinger and other LiteSpeed hosts): es_speed_status() compares its
  *   settings with the ones that are safe for these themes, and es_speed_apply() sets them
  *   (Tools > Site Health has a button). Page cache, browser cache, purge after updates and CSS/JS
- *   minify go on; combining, delaying JS, "unused CSS", async CSS, guest mode and LiteSpeed's
+ *   minify go on, with "serve stale" after purges and the WordPress Heartbeat off for visitors
+ *   (every 2 minutes in wp-admin); combining, delaying JS, "unused CSS", async CSS, guest mode and LiteSpeed's
  *   own lazy load stay off, because each one breaks animations or the first photo's priority.
  * - Pages (HTML) must not be kept in visitors' browsers: some hosts add a one-week
  *   "ExpiresDefault" to .htaccess, so visitors would see old pages for a week after a change.
@@ -31,6 +32,11 @@ function es_speed_litespeed_settings() {
 			'cache'          => array( true, __( 'Page cache on: pages are served ready-made.', 'elroi-starter' ) ),
 			'cache-browser'  => array( true, __( 'Browser cache on: photos, fonts, CSS and scripts are kept by visitors for a year (their names change with each version).', 'elroi-starter' ) ),
 			'purge-upgrade'  => array( true, __( 'Clear the cache after plugin and theme updates, so a starter update shows at once.', 'elroi-starter' ) ),
+			'purge-stale'    => array( true, __( 'Serve stale: after a purge, visitors get the previous copy while a new one is built, instead of waiting for it.', 'elroi-starter' ) ),
+			'misc-heartbeat_front'     => array( true, __( 'Control the WordPress Heartbeat on the front end...', 'elroi-starter' ) ),
+			'misc-heartbeat_front_ttl' => array( 0, __( '...and switch it off there: visitors never need it, and it keeps PHP busy for logged-in people.', 'elroi-starter' ) ),
+			'misc-heartbeat_back'      => array( true, __( 'Control the Heartbeat in wp-admin...', 'elroi-starter' ) ),
+			'misc-heartbeat_back_ttl'  => array( 120, __( '...every 2 minutes instead of every minute (the editor keeps its own rate, so autosave and post locks work as before).', 'elroi-starter' ) ),
 			'optm-css_min'   => array( true, __( 'Minify CSS.', 'elroi-starter' ) ),
 			'optm-js_min'    => array( true, __( 'Minify JS.', 'elroi-starter' ) ),
 			'optm-ggfonts_rm' => array( true, __( 'Remove Google Fonts that plugins add (the theme self-hosts its fonts).', 'elroi-starter' ) ),
