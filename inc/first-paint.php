@@ -214,8 +214,26 @@ add_filter(
 		foreach ( (array) ( is_array( $support ) ? ( $support[0]['hosts'] ?? array() ) : array() ) as $host ) {
 			$urls[] = array( 'href' => $host, 'crossorigin' );
 		}
+		if ( es_google_tag_on_page() ) {
+			$urls[] = array( 'href' => 'https://www.googletagmanager.com' );
+		}
 		return $urls;
 	},
 	10,
 	2
 );
+
+/**
+ * Whether Site Kit prints a Google tag (Tag Manager or gtag.js) on front-end pages, so the page
+ * can connect to googletagmanager.com early. Filter `es_google_tag_on_page` for other plugins.
+ */
+function es_google_tag_on_page() {
+	$on = false;
+	if ( defined( 'GOOGLESITEKIT_VERSION' ) ) {
+		foreach ( array( 'googlesitekit_tagmanager_settings' => 'containerID', 'googlesitekit_analytics-4_settings' => 'measurementID' ) as $option => $id ) {
+			$s  = (array) get_option( $option, array() );
+			$on = $on || ( ! empty( $s['useSnippet'] ) && ! empty( $s[ $id ] ) );
+		}
+	}
+	return (bool) apply_filters( 'es_google_tag_on_page', $on );
+}

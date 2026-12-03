@@ -15,8 +15,9 @@
  *   sending pingbacks to every site a page links to. ElRoi sites never show comments. A site that
  *   wants them turns them back on with add_filter( 'es_comments', '__return_true' ).
  * - Browser security headers on every front-end page (`es_security_headers` filter: change or
- *   remove one, e.g. drop X-Frame-Options when another site must frame this one). HSTS is not
- *   sent here: add it at the host or Cloudflare once the final domain is live.
+ *   remove one, e.g. drop X-Frame-Options when another site must frame this one). HSTS
+ *   (`max-age=31536000`, this host only) is sent on HTTPS pages; it is harmless on a staging
+ *   subdomain, and `''` through the filter leaves it to Cloudflare.
  *
  * @package ElRoiStarter
  */
@@ -100,15 +101,19 @@ add_action(
  * @return array<string, string>
  */
 function es_security_headers() {
-	return (array) apply_filters(
-		'es_security_headers',
-		array(
-			'X-Content-Type-Options' => 'nosniff',
-			'X-Frame-Options'        => 'SAMEORIGIN',
-			'Referrer-Policy'        => 'strict-origin-when-cross-origin',
-			'Permissions-Policy'     => 'camera=(), microphone=(), payment=(), usb=()',
-		)
+	$headers = array(
+		'X-Content-Type-Options' => 'nosniff',
+		'X-Frame-Options'        => 'SAMEORIGIN',
+		'Referrer-Policy'        => 'strict-origin-when-cross-origin',
+		'Permissions-Policy'     => 'camera=(), microphone=(), payment=(), usb=()',
 	);
+	// HSTS on HTTPS pages only, for this host alone (no includeSubDomains, no preload, so other
+	// subdomains and a later move are not locked in). Hostinger does not send it and SEO scanners
+	// flag its absence (Flemington, 2026-12). Set it to '' with the filter to leave it to Cloudflare.
+	if ( is_ssl() ) {
+		$headers['Strict-Transport-Security'] = 'max-age=31536000';
+	}
+	return (array) apply_filters( 'es_security_headers', $headers );
 }
 
 add_action(
