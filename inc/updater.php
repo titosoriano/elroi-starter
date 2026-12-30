@@ -62,6 +62,9 @@ add_filter(
 		if ( ! is_object( $transient ) || 'elroi-starter' !== get_template() ) {
 			return $transient;
 		}
+		// Drop an offer that did not come from our repository (someone else could register this name
+		// on WordPress.org; `Update URI` in style.css asks it not to answer, this makes sure).
+		unset( $transient->response['elroi-starter'] );
 		$release = es_latest_release();
 		if ( ! $release || ! version_compare( $release['version'], wp_get_theme( 'elroi-starter' )->get( 'Version' ), '>' ) ) {
 			return $transient;

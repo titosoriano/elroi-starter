@@ -239,7 +239,7 @@ add_action(
 		}
 		$graph = array_values( array_filter( array_merge( array( is_front_page() ? es_business_schema() : null, es_webpage_schema(), es_breadcrumb_schema(), es_faq_schema(), es_service_schema(), es_area_schema() ), es_videos_schema() ) ) );
 		if ( $graph ) {
-			printf( "<script type=\"application/ld+json\">%s</script>\n", wp_json_encode( array( '@context' => 'https://schema.org', '@graph' => $graph ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
+			printf( "<script type=\"application/ld+json\">%s</script>\n", wp_json_encode( array( '@context' => 'https://schema.org', '@graph' => $graph ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ) );
 		}
 	}
 );

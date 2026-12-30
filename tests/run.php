@@ -824,5 +824,64 @@ update_option( 'blog_public', $bp_before );
 $check( 'launch: without Rank Math nothing is submitted and it says why', ! es_launch_submit()['ok'] || class_exists( '\RankMath\Instant_Indexing\Api' ) );
 $check( 'launch: leftovers count the old address in content', is_array( es_launch_leftovers( 'old-staging.example' ) ) && array() === es_launch_leftovers( 'old-staging.example' ) );
 
+// 1.15.1: limits on the form, hidden users, passwords, updates, JSON-LD.
+global $wpdb;
+$lf_count = fn() => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'es_lead'" );
+$lf_last  = fn() => $wpdb->get_row( "SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type = 'es_lead' ORDER BY ID DESC LIMIT 1" );
+$lf_reset = function () use ( $wpdb ) {
+	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '%transient%es_lead_%'" );
+};
+$lf_send  = fn( $over = array() ) => (string) wp_remote_retrieve_header( wp_remote_post( admin_url( 'admin-post.php' ), array( 'timeout' => 20, 'redirection' => 0, 'body' => $over + array( 'action' => 'es_lead', 'es_human' => 'yes', 'es_name' => 'Limit Test', 'es_phone' => '(555) 010-0001', 'es_email' => 'limit@example.com', 'es_message' => 'Hi' ) ) ), 'location' );
+$lf_reset();
+$lf_a = $lf_count();
+$lf_1 = $lf_send( array( 'es_message' => 'C:\\temp\\new "quoted"' ) );
+$check( 'form: backslashes and quotes in a message are kept', $lf_a + 1 === $lf_count() && 'C:\\temp\\new "quoted"' === $lf_last()->post_content, $lf_last()->post_content );
+$lf_2 = $lf_send( array( 'es_message' => 'C:\\temp\\new "quoted"' ) );
+$check( 'form: the same message twice is kept once and both read "sent"', $lf_a + 1 === $lf_count() && str_contains( $lf_1, 'lead=sent' ) && str_contains( $lf_2, 'lead=sent' ) );
+$check( 'form: a list where text belongs is sent back, not an error page', str_contains( $lf_send( array( 'es_email' => array( 'x' ) ) ), 'lead=missing' ) );
+$lf_send( array( 'es_message' => str_repeat( 'a', 9000 ) ) );
+$check( 'form: a very long message is cut at 5000 characters', 5000 === strlen( $lf_last()->post_content ) );
+$lf_b   = $lf_count();
+$lf_end = '';
+for ( $i = 0; $i < 10; $i++ ) {
+	$lf_end = $lf_send( array( 'es_message' => "n$i" ) );
+}
+$check( 'form: one address sends at most 10 messages an hour', $lf_b + 8 === $lf_count() && str_contains( $lf_end, 'lead=limit' ), array( $lf_count() - $lf_b, $lf_end ) );
+$lf_reset();
+$lf_srv = $_SERVER;
+$lf_ip  = function ( $remote, $header ) {
+	$_SERVER['REMOTE_ADDR']           = $remote;
+	$_SERVER['HTTP_CF_CONNECTING_IP'] = $header;
+	return es_visitor_ip();
+};
+$lf_ips  = array( $lf_ip( '203.0.113.9', '198.51.100.7' ), $lf_ip( '172.70.1.2', '198.51.100.7' ), $lf_ip( '2606:4700:10::1', '2001:db8::5' ), $lf_ip( '172.72.0.1', '198.51.100.7' ), $lf_ip( '172.70.1.2', 'nonsense' ) );
+$_SERVER = $lf_srv;
+$check( 'form: Cloudflare\'s visitor address is believed only from Cloudflare', array( '203.0.113.9', '198.51.100.7', '2001:db8::5', '172.72.0.1', '172.70.1.2' ) === $lf_ips, $lf_ips );
+
+$hu_get = fn( $path ) => wp_remote_get( home_url( $path ), array( 'timeout' => 20, 'redirection' => 0 ) );
+$hu_a   = $hu_get( '/?author=1' );
+$check( 'hardening: /?author=1 goes home and never shows the login name', 301 === wp_remote_retrieve_response_code( $hu_a ) && home_url( '/' ) === wp_remote_retrieve_header( $hu_a, 'location' ), wp_remote_retrieve_header( $hu_a, 'location' ) );
+$check( 'hardening: no users sitemap', ! str_contains( wp_remote_retrieve_body( $hu_get( '/wp-sitemap.xml' ) ), 'users' ) && 404 === wp_remote_retrieve_response_code( $hu_get( '/wp-sitemap-users-1.xml' ) ) );
+$check( 'updates: WordPress.org can never offer an update for this theme', 'https://github.com/titosoriano/elroi-starter' === wp_get_theme( 'elroi-starter' )->get( 'UpdateURI' ) );
+
+foreach ( array( 'templates/service.php', 'templates/page.php', 'templates/contact.php', 'templates/area.php' ) as $pw_tpl ) {
+	$pw_id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Locked', 'post_password' => 'open-sesame', 'meta_input' => array( '_wp_page_template' => $pw_tpl ) ) );
+	elroi_update( $pw_id, array( 'hero' => array( 'h1' => 'Zebrasecret', 'lede' => 'Zebrasecret' ), 'faqs' => array( array( 'q' => 'Zebrasecret?', 'a' => 'Zebrasecret' ) ) ) );
+	$pw_html = wp_remote_retrieve_body( wp_remote_get( get_permalink( $pw_id ), array( 'timeout' => 20 ) ) );
+	$check( "password: a locked $pw_tpl shows only the password form", str_contains( $pw_html, 'post-password-form' ) && ! str_contains( $pw_html, 'Zebrasecret' ) && 1 === substr_count( $pw_html, '<h1' ) && ! preg_match( '/(Fatal error|Warning:|Notice:|Deprecated:)/', $pw_html ) );
+	wp_delete_post( $pw_id, true );
+}
+$ld_id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'LD', 'meta_input' => array( '_wp_page_template' => 'templates/page.php' ) ) );
+$wpdb->insert( $wpdb->postmeta, array( 'post_id' => $ld_id, 'meta_key' => '_elroi_content', 'meta_value' => wp_json_encode( array( 'faqs' => array( array( 'q' => 'Tag </script><b id=out>?', 'a' => 'Yes' ) ) ) ) ) );
+$ld_html = wp_remote_retrieve_body( wp_remote_get( get_permalink( $ld_id ), array( 'timeout' => 20 ) ) );
+$check( 'schema: a closing tag inside a value cannot leave the JSON-LD script', str_contains( $ld_html, 'FAQPage' ) && ! str_contains( $ld_html, '<b id=out>' ) );
+wp_delete_post( $ld_id, true );
+
+$up_was = get_site_transient( 'es_starter_release' );
+set_site_transient( 'es_starter_release', array( 'version' => ES_VERSION, 'package' => 'x', 'notes' => '' ), 60 );
+$up_out = apply_filters( 'pre_set_site_transient_update_themes', (object) array( 'response' => array( 'elroi-starter' => array( 'new_version' => '99.0', 'package' => 'https://other.example/t.zip' ), 'other' => array( 'new_version' => '2' ) ) ), 'update_themes' );
+$check( 'updates: an offer that is not our release is dropped; other themes keep theirs', array( 'other' ) === array_keys( $up_out->response ) );
+false === $up_was ? delete_site_transient( 'es_starter_release' ) : set_site_transient( 'es_starter_release', $up_was, 6 * HOUR_IN_SECONDS );
+
 $failed = array_values( array_filter( $results, fn( $r ) => ! $r['ok'] ) );
 echo wp_json_encode( array( 'passed' => count( $results ) - count( $failed ), 'failed' => count( $failed ), 'fails' => $failed ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );

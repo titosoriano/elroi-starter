@@ -4,7 +4,8 @@
  * one) and with Cloudflare in front of the site. Learned on Nuvista (2026-11):
  *
  * - User accounts are hidden from visitors: the REST users endpoint (which listed the "admin"
- *   login name to anyone), oEmbed author names and feed authors. Logged-in users and
+ *   login name to anyone), oEmbed author names, feed authors, author pages (`/?author=1` answered
+ *   with the login name in the address) and WordPress's users sitemap. Logged-in users and
  *   application-password requests (the site's MCP, the block editor) still see users.
  * - XML-RPC is off. Cloudflare's block at the edge is not enough: a request sent straight to the
  *   server's IP skips it. Nothing ElRoi installs uses XML-RPC (the plugin, the MCP and CRMs use the
@@ -57,6 +58,19 @@ add_filter(
 		return is_feed() && apply_filters( 'es_hide_users', true ) ? get_bloginfo( 'name' ) : $name;
 	}
 );
+
+// Author pages go to the home page, before WordPress redirects /?author=1 to /author/<login>/.
+add_action(
+	'template_redirect',
+	function () {
+		if ( is_author() && ! is_user_logged_in() && apply_filters( 'es_hide_users', true ) ) {
+			wp_safe_redirect( home_url( '/' ), 301 );
+			exit;
+		}
+	},
+	1
+);
+add_filter( 'wp_sitemaps_add_provider', fn( $provider, $name ) => 'users' === $name && apply_filters( 'es_hide_users', true ) ? false : $provider, 10, 2 );
 
 // XML-RPC off unless a site asks for it.
 add_filter(
