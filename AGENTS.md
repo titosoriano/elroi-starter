@@ -259,6 +259,8 @@ rsync -rlc --delete --exclude .DS_Store -e "ssh -i ~/.ssh/<client>_rsa -o Identi
 
 **Starter releases publish themselves.** Bump `Version:` in `style.css` and `ES_VERSION` in `functions.php`, push to `main`, and `.github/workflows/release.yml` runs the checks (a version that fails them is never published), lints the PHP, builds `dist/elroi-starter.zip` with `bin/build.sh --with-motion` (the motion libraries are always included, checked against `assets/vendor/SHA256SUMS`, because child themes rely on them) and publishes release `vX.Y.Z` with the zip attached. Within a few hours (or at once with Dashboard > Updates > Check again) every client site shows "New version available" for ElRoi Starter. Never attach zips by hand; if a release lacks its zip, run the workflow from the Actions tab. Before updating a live client: backup check above, then compare every page's HTML before and after.
 
+**GitHub protections (2026-12-30, this repository and `elroi-site-editor`):** the ruleset "Protect main" refuses deleting `main` or force-pushing to it (normal pushes and releases work as before), and secret scanning with push protection blocks a push that contains a token GitHub recognizes. If a push is blocked, remove the secret and revoke it; never bypass the block.
+
 A **client child theme** deploys with its own `bin/build.sh` (`dist/<folder>.zip`, uploaded in Appearance > Themes > Add New > Upload or through the site's MCP), with its Version bumped.
 
 ## Client
